@@ -163,9 +163,14 @@ freeproc(struct proc *p)
   if (p->trapframe)
     kfree((void *)p->trapframe);
   p->trapframe = 0;
-  if (p->pagetable)
-    proc_freepagetable(p->pagetable, p->sz);
+  if (p->pagetable) {
+	proc_freepagetable(p->pagetable, p->sz);
+  }
+  if (p->k_pagetable) {
+	kvmfree(p->k_pagetable);
+  }
   p->pagetable = 0;
+  p->k_pagetable = 0;
   p->sz = 0;
   p->pid = 0;
   p->name[0] = 0;
