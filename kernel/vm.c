@@ -428,8 +428,7 @@ copyin(pagetable_t pagetable, uint64 psz, char *dst, uint64 srcva, uint64 len)
 //   }
 //   return 0;
 	struct proc *p = myproc();
-	if (srcva >= p->sz || srcva + len >= p->sz || srcva + len < srcva)
-		return -1;
+	if (srcva >= p->sz || srcva + len >= p->sz || srcva + len < srcva) return -1;
 	memmove((void *)dst, (void *)srcva, len);
 	return 0;
 }
@@ -482,17 +481,14 @@ copyinstr(pagetable_t pagetable, uint64 psz, char *dst, uint64 srcva,
 	struct proc *p = myproc();
   	char *s = (char *)srcva;
 
-	if (srcva >= p->sz)
-		return -1;
+	if (srcva >= p->sz) return -1;
 
 	for (uint64 i = 0; i < max; i++) {
 		// Make sure we haven't walked past the end of the process's memory
-		if (srcva + i >= p->sz)
-		return -1;
+		if (srcva + i >= p->sz) return -1;
 
 		dst[i] = s[i];
-		if (dst[i] == '\0')
-		return 0;
+		if (dst[i] == '\0') return 0;
 	}
 
 	// Reached max bytes without ever seeing a null terminator
