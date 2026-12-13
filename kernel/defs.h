@@ -162,6 +162,7 @@ void            uartputc_sync(int);
 // vm.c
 void            kvminit(void);
 void            kvminithart(void);
+pagetable_t		kvmmake(void);
 void            kvmmap(pagetable_t, uint64, uint64, uint64, int);
 int             mappages(pagetable_t, uint64, uint64, uint64, int);
 pagetable_t     uvmcreate(void);

@@ -261,7 +261,7 @@ growproc(int n)
 	u2kvmcopy(p->pagetable, p->k_pagetable, old_sz, old_sz + n);
   } else if (n < 0) {
     sz = uvmdealloc(p->pagetable, sz, sz + n);
-	uvmunmap(p->k_pagetable, PGROUNDUP(sz), (PGROUNDUP(sz) - PGROUNDUP(old_sz))/PGSIZE, 0);
+	uvmunmap(p->k_pagetable, PGROUNDUP(sz), (PGROUNDUP(old_sz) - PGROUNDUP(sz))/PGSIZE, 0);
   }
   p->sz = sz;
   return 0;
@@ -287,7 +287,7 @@ kfork(void)
     release(&np->lock);
     return -1;
   }
-  u2kvm_copy(p->k_pagetable, np->k_pagetable, 0, p->sz);
+  u2kvmcopy(np->k_pagetable, np->k_pagetable, 0, p->sz);
   np->sz = p->sz;
 
   // copy saved user registers.
@@ -468,7 +468,7 @@ scheduler(void)
 		w_satp(MAKE_SATP(p->k_pagetable));
 		sfence_vma();
         swtch(&c->context, &p->context);
-		w_satp(kernel_pagetable);
+		w_satp(MAKE_SATP(kernel_pagetable));
 		sfence_vma();
 
         // Don't re-enable interrupts on release.

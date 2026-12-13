@@ -55,10 +55,13 @@ kvmmake(void)
 void u2kvmcopy(pagetable_t old, pagetable_t new, uint64 start, uint64 end) {
 	for (uint64 va = PGROUNDUP(start); va < end; va += PGSIZE) {
 		pte_t* old_pte = walk(old, va, 0);
+		if (old_pte == 0 || (*old_pte & PTE_V) == 0)
+            continue;
 		pte_t old_pa = PTE2PA(*old_pte);
 		pte_t flags = PTE_FLAGS(*old_pte);
 		flags &= ~PTE_U; // set pte u to false to indicate in supervisor/kernel mode
-		mappages(new, va, PGSIZE, old_pa, flags);
+		if (mappages(new, va, PGSIZE, old_pa, flags) != 0)
+            panic("u2kvmcopy: mappages");
 	}
 }
 
@@ -278,7 +281,7 @@ freewalk(pagetable_t pagetable)
   // there are 2^9 = 512 PTEs in a page table.
   for (int i = 0; i < 512; i++) {
     pte_t pte = pagetable[i];
-    if ((pte & PTE_V) && (pte & (PTE_R | PTE_W | PTE_X)) == 0) {
+    if ((pte & PTE_V) && ((pte & (PTE_R | PTE_W | PTE_X))) == 0) {
       // this PTE points to a lower-level page table.
       uint64 child = PTE2PA(pte);
       freewalk((pagetable_t)child);
@@ -294,7 +297,7 @@ freewalk(pagetable_t pagetable)
 void kvmfree(pagetable_t kpagetable) {
 	for (int i = 0; i < 512; i++) {
 		pte_t pte = kpagetable[i];
-		if ((pte & PTE_V) && (pte & (PTE_R | PTE_W | PTE_X) == 0)) {
+		if ((pte & PTE_V) && ((pte & (PTE_R | PTE_W | PTE_X)) == 0)) {
 			kvmfree((pagetable_t)PTE2PA(pte));
 			kpagetable[i] = 0;
 		} else if (pte & PTE_V) {
@@ -407,30 +410,30 @@ copyout(pagetable_t pagetable, uint64 psz, uint64 dstva, char *src, uint64 len)
 int
 copyin(pagetable_t pagetable, uint64 psz, char *dst, uint64 srcva, uint64 len)
 {
-//   uint64 n, va0, pa0;
+  uint64 n, va0, pa0;
 
-//   while (len > 0) {
-//     va0 = PGROUNDDOWN(srcva);
-//     pa0 = walkaddr(pagetable, va0);
-//     if (pa0 == 0) {
-//       if ((pa0 = vmfault(pagetable, psz, va0, 1)) == 0) {
-//         return -1;
-//       }
-//     }
-//     n = PGSIZE - (srcva - va0);
-//     if (n > len)
-//       n = len;
-//     memmove(dst, (void *)(pa0 + (srcva - va0)), n);
+  while (len > 0) {
+    va0 = PGROUNDDOWN(srcva);
+    pa0 = walkaddr(pagetable, va0);
+    if (pa0 == 0) {
+      if ((pa0 = vmfault(pagetable, psz, va0, 1)) == 0) {
+        return -1;
+      }
+    }
+    n = PGSIZE - (srcva - va0);
+    if (n > len)
+      n = len;
+    memmove(dst, (void *)(pa0 + (srcva - va0)), n);
 
-//     len -= n;
-//     dst += n;
-//     srcva = va0 + PGSIZE;
-//   }
-//   return 0;
-	struct proc *p = myproc();
-	if (srcva >= p->sz || srcva + len >= p->sz || srcva + len < srcva) return -1;
-	memmove((void *)dst, (void *)srcva, len);
-	return 0;
+    len -= n;
+    dst += n;
+    srcva = va0 + PGSIZE;
+  }
+  return 0;
+	// struct proc *p = myproc();
+	// if (srcva >= p->sz || srcva + len >= p->sz || srcva + len < srcva) return -1;
+	// memmove((void *)dst, (void *)srcva, len);
+	// return 0;
 }
 
 // Copy a null-terminated string from user to kernel.
@@ -441,58 +444,58 @@ int
 copyinstr(pagetable_t pagetable, uint64 psz, char *dst, uint64 srcva,
           uint64 max)
 {
-//   uint64 n, va0, pa0;
-//   int got_null = 0;
+  uint64 n, va0, pa0;
+  int got_null = 0;
 
-//   while (got_null == 0 && max > 0) {
-//     va0 = PGROUNDDOWN(srcva);
-//     pa0 = walkaddr(pagetable, va0);
-//     if (pa0 == 0) {
-//       if ((pa0 = vmfault(pagetable, psz, va0, 1)) == 0) {
-//         return -1;
-//       }
-//     }
-//     n = PGSIZE - (srcva - va0);
-//     if (n > max)
-//       n = max;
+  while (got_null == 0 && max > 0) {
+    va0 = PGROUNDDOWN(srcva);
+    pa0 = walkaddr(pagetable, va0);
+    if (pa0 == 0) {
+      if ((pa0 = vmfault(pagetable, psz, va0, 1)) == 0) {
+        return -1;
+      }
+    }
+    n = PGSIZE - (srcva - va0);
+    if (n > max)
+      n = max;
 
-//     char *p = (char *)(pa0 + (srcva - va0));
-//     while (n > 0) {
-//       if (*p == '\0') {
-//         *dst = '\0';
-//         got_null = 1;
-//         break;
-//       } else {
-//         *dst = *p;
-//       }
-//       --n;
-//       --max;
-//       p++;
-//       dst++;
-//     }
+    char *p = (char *)(pa0 + (srcva - va0));
+    while (n > 0) {
+      if (*p == '\0') {
+        *dst = '\0';
+        got_null = 1;
+        break;
+      } else {
+        *dst = *p;
+      }
+      --n;
+      --max;
+      p++;
+      dst++;
+    }
 
-//     srcva = va0 + PGSIZE;
-//   }
-//   if (got_null) {
-//     return 0;
-//   } else {
-//     return -1;
-//   }
-	struct proc *p = myproc();
-  	char *s = (char *)srcva;
+    srcva = va0 + PGSIZE;
+  }
+  if (got_null) {
+    return 0;
+  } else {
+    return -1;
+  }
+	// struct proc *p = myproc();
+  	// char *s = (char *)srcva;
 
-	if (srcva >= p->sz) return -1;
+	// if (srcva >= p->sz) return -1;
 
-	for (uint64 i = 0; i < max; i++) {
-		// Make sure we haven't walked past the end of the process's memory
-		if (srcva + i >= p->sz) return -1;
+	// for (uint64 i = 0; i < max; i++) {
+	// 	// Make sure we haven't walked past the end of the process's memory
+	// 	if (srcva + i >= p->sz) return -1;
 
-		dst[i] = s[i];
-		if (dst[i] == '\0') return 0;
-	}
+	// 	dst[i] = s[i];
+	// 	if (dst[i] == '\0') return 0;
+	// }
 
-	// Reached max bytes without ever seeing a null terminator
-	return -1;
+	// // Reached max bytes without ever seeing a null terminator
+	// return -1;
 }
 
 // allocate and map user memory if process is referencing a page
